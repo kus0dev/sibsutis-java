@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: repairdesk
+
+repair:
+  sla:
+    normal: 48h
+    urgent: 8h
+  report:
+    directory: target/reports
