@@ -1,60 +1,62 @@
 # RepairDesk
 
-Spring Boot application for receiving devices for repair. A ticket moves through
-`RECEIVED -> IN_PROGRESS -> READY -> ISSUED`, and the workshop can inspect the
-queue, overdue tickets, and a workload report.
+Spring Boot-приложение для приёма устройств в ремонт. Заявка проходит через
+`RECEIVED -> IN_PROGRESS -> READY -> ISSUED`, а мастерская может смотреть
+очередь, просроченные заявки и отчёт о загрузке.
 
-Chosen module: **Files** (atomic CSV workload export).
+Выбранный модуль: **Files** (атомарный экспорт отчёта о загрузке в CSV).
 
-## Stack and dependencies
+Черновик отчёта: [`docs/report.md`](docs/report.md).
 
-- JDK 25, no preview features
+## Стек и зависимости
+
+- JDK 25, без preview-функций
 - Maven 3.10+
-- Spring Boot **4.2.0** (pinned in the parent in `pom.xml`)
-- JUnit Jupiter (comes with the Spring Boot test starter)
+- Spring Boot **4.2.0** (версия закреплена в parent в `pom.xml`)
+- JUnit Jupiter (входит в Spring Boot test starter)
 
-Dependencies in `pom.xml`:
+Зависимости в `pom.xml`:
 
-| Dependency | Purpose |
-|------------|---------|
-| `spring-boot-starter-webmvc` | REST controllers, embedded Tomcat, JSON serialization |
-| `spring-boot-starter-validation` | Jakarta Bean Validation for request bodies |
-| `spring-boot-starter-webmvc-test` | JUnit Jupiter, AssertJ, Mockito, MockMvc for tests |
+| Зависимость | Назначение |
+|-------------|------------|
+| `spring-boot-starter-webmvc` | REST-контроллеры, встроенный Tomcat, JSON-сериализация |
+| `spring-boot-starter-validation` | Jakarta Bean Validation для тел запросов |
+| `spring-boot-starter-webmvc-test` | JUnit Jupiter, AssertJ, Mockito, MockMvc для тестов |
 
-## Build, run, and test
+## Сборка, запуск и тестирование
 
-Run from `final/`:
+Выполняйте команды из каталога `final/`:
 
 ```bash
-mvn verify                 # build and run all tests
-mvn spring-boot:run        # start on http://localhost:8080
+mvn verify                 # сборка и запуск всех тестов
+mvn spring-boot:run        # запуск на http://localhost:8080
 ```
 
-Or build a jar and run it:
+Либо соберите jar и запустите его:
 
 ```bash
 mvn clean package
 java -jar target/repairdesk-1.0.0.jar
 ```
 
-The application needs JDK 25 or newer.
+Приложению нужен JDK 25 или новее.
 
-## Demo data
+## Демонстрационные данные
 
-Seed data is created on every startup because storage is in memory:
+Демо-данные создаются при каждом запуске, потому что хранилище находится в памяти:
 
-- Technicians: `1` Alice, `2` Bob
-- Ticket `1`: Laptop, `NORMAL`, `RECEIVED` (available for assignment)
-- Ticket `2`: Phone, `URGENT`, `IN_PROGRESS`, technician `1`
-  (received 10 hours ago, deadline was 8 hours after reception, so it is overdue)
-- Ticket `3`: Tablet, `NORMAL`, `READY`, technician `2`, resolution `Screen replaced`
+- Техники: `1` Alice, `2` Bob
+- Заявка `1`: Laptop, `NORMAL`, `RECEIVED` (доступна для назначения)
+- Заявка `2`: Phone, `URGENT`, `IN_PROGRESS`, техник `1`
+  (принята 10 часов назад, дедлайн был через 8 часов после приёма, поэтому заявка просрочена)
+- Заявка `3`: Tablet, `NORMAL`, `READY`, техник `2`, решение `Screen replaced`
 
-A newly created ticket in a fresh run gets ID `4`. Restarting resets tickets and
-technicians.
+Новая заявка при чистом запуске получает ID `4`. После перезапуска заявки и
+техники сбрасываются.
 
-## HTTP chain from reception to issuance
+## HTTP-цепочка от приёма до выдачи
 
-Create a ticket:
+Создание заявки:
 
 ```bash
 curl -i -X POST localhost:8080/tickets \
@@ -62,11 +64,11 @@ curl -i -X POST localhost:8080/tickets \
   -d '{"deviceName":"Monitor","issueDescription":"No signal","priority":"URGENT"}'
 ```
 
-The response is `201` with a `Location` header such as `/tickets/4`, the ticket
-DTO, reception time, and a deadline 8 hours after reception. Without `priority`
-the ticket is `NORMAL` with a 48-hour deadline.
+Ответ — `201` с заголовком `Location` (например, `/tickets/4`), DTO заявки,
+временем приёма и дедлайном через 8 часов после приёма. Без `priority` заявка
+получает `NORMAL` и дедлайн через 48 часов.
 
-Assign a technician, complete the repair, and issue the device:
+Назначение техника, завершение ремонта и выдача устройства:
 
 ```bash
 curl -i -X PATCH localhost:8080/tickets/4/status \
@@ -82,7 +84,7 @@ curl -i -X PATCH localhost:8080/tickets/4/status \
   -d '{"status":"ISSUED"}'
 ```
 
-Read the ticket and the reports:
+Чтение заявки и отчётов:
 
 ```bash
 curl localhost:8080/tickets/4
@@ -90,13 +92,13 @@ curl 'localhost:8080/tickets?status=IN_PROGRESS&priority=URGENT'
 curl localhost:8080/reports/workload
 ```
 
-`GET /tickets` applies both filters together and sorts by `URGENT` before
-`NORMAL`, then reception time, then ID. The workload report always contains all
-four status counts, including zeros, plus `overdueCount`.
+`GET /tickets` применяет оба фильтра вместе и сортирует: `URGENT` раньше
+`NORMAL`, затем по времени приёма, затем по ID. Отчёт о загрузке всегда содержит
+все четыре статуса, включая нулевые значения, и `overdueCount`.
 
-## Example failures
+## Примеры ошибок
 
-Unknown ticket:
+Неизвестная заявка:
 
 ```bash
 curl -i localhost:8080/tickets/999999
@@ -112,7 +114,7 @@ curl -i localhost:8080/tickets/999999
 }
 ```
 
-Invalid transition (ticket `1` is still `RECEIVED`):
+Недопустимый переход (заявка `1` всё ещё в статусе `RECEIVED`):
 
 ```bash
 curl -i -X PATCH localhost:8080/tickets/1/status \
@@ -120,13 +122,13 @@ curl -i -X PATCH localhost:8080/tickets/1/status \
   -d '{"status":"ISSUED"}'
 ```
 
-The result is `409` with `code: INVALID_TRANSITION`. Other problem codes are
-`INVALID_REQUEST` (400), `TECHNICIAN_NOT_FOUND` (404), and
+Результат — `409` с `code: INVALID_TRANSITION`. Остальные коды ошибок:
+`INVALID_REQUEST` (400), `TECHNICIAN_NOT_FOUND` (404) и
 `REPORT_EXPORT_FAILED` (500).
 
-## YAML override and validation
+## Переопределение YAML и валидация
 
-SLA values are in `src/main/resources/application.yml`:
+Значения SLA находятся в `src/main/resources/application.yml`:
 
 ```yaml
 repair:
@@ -135,34 +137,35 @@ repair:
     urgent: 8h
 ```
 
-Override without rebuilding:
+Переопределение без пересборки:
 
 ```bash
 java -jar target/repairdesk-1.0.0.jar --repair.sla.urgent=4h
 ```
 
-On restart, a new urgent ticket gets a deadline 4 hours after reception; a normal
-ticket still gets 48 hours. The values are bound by `SlaProperties`
-(`@ConfigurationProperties` with `Duration`) and turned into the domain
-`RepairSla`. Missing, zero, negative, or `urgent >= normal` values stop startup
-with a configuration error. For example, this command fails at startup:
+После перезапуска новая срочная заявка получит дедлайн через 4 часа после приёма,
+а обычная — по-прежнему через 48 часов. Значения связываются через `SlaProperties`
+(`@ConfigurationProperties` с типом `Duration`) и превращаются в доменный
+`RepairSla`. Отсутствующие, нулевые или отрицательные значения, а также
+`urgent >= normal` останавливают запуск с ошибкой конфигурации. Например,
+следующая команда завершится ошибкой при старте:
 
 ```bash
 java -jar target/repairdesk-1.0.0.jar --repair.sla.urgent=60h
 ```
 
-## Files module: CSV workload export
+## Модуль Files: экспорт отчёта о загрузке в CSV
 
-The module is built in; no extra profile or local service is needed.
+Модуль встроен в приложение; отдельный профиль или локальный сервис не нужен.
 
 ```bash
 curl -i -X POST localhost:8080/reports/workload/export
 cat target/reports/workload.csv
 ```
 
-The directory is set in YAML (`repair.report.directory`, default
-`target/reports`). The CSV is UTF-8 with a header and one row per status plus an
-overdue row:
+Каталог задаётся в YAML (`repair.report.directory`, по умолчанию
+`target/reports`). CSV в кодировке UTF-8 содержит заголовок и по одной строке на
+каждый статус плюс строку просроченных заявок:
 
 ```csv
 status,count
@@ -173,53 +176,60 @@ ISSUED,0
 OVERDUE,1
 ```
 
-The exporter writes `workload.csv.tmp` in the same directory and publishes it
-with `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`. If atomic move is not
-supported, the request fails with `500 REPORT_EXPORT_FAILED`; the previous
-`workload.csv` is not replaced. A failed update also leaves the previously
-published file accessible (covered by `CsvWorkloadReportExporterTest`).
+Экспортёр пишет `workload.csv.tmp` в тот же каталог и публикует файл через
+`Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`. Если атомарное перемещение не
+поддерживается, запрос завершается с `500 REPORT_EXPORT_FAILED`; прежний
+`workload.csv` при этом не заменяется. Неудачное обновление также оставляет
+ранее опубликованный файл доступным (это проверяет
+`CsvWorkloadReportExporterTest`).
 
-## Architecture
+## Архитектура
 
 ```text
-domain/          Ticket, statuses, priority, SLA, transition and overdue rules,
-                 TicketRepository/TechnicianRepository interfaces
-application/     TicketService, ReportService, application exceptions
-config/          Clock and service beans, SLA/report properties, seed data
-infrastructure/  In-memory repositories, CSV exporter
-web/             REST controllers, DTOs, ticket mapper, Problem Details handler
+domain/          Ticket, статусы, приоритет, SLA, правила переходов и просрочки,
+                 интерфейсы TicketRepository/TechnicianRepository
+application/     TicketService, ReportService, исключения приложения
+config/          бины Clock и сервисов, свойства SLA/отчёта, демо-данные
+infrastructure/  in-memory репозитории, CSV-экспортёр
+web/             REST-контроллеры, DTO, маппер заявки, обработчик Problem Details
 ```
 
-Dependencies point inward: `domain` has no Spring imports, `application` uses
-only domain types, and Spring/storage/HTTP classes sit outside.
+Зависимости направлены внутрь: в `domain` нет импортов Spring, `application`
+использует только доменные типы, а классы Spring, хранилищ и HTTP находятся
+снаружи.
 
-- Transition rules and deadline calculation exist only in `Ticket`.
-- `POST /tickets` uses the injected `Clock`, so unit tests can fix time.
-- Technician assignment is an atomic check-and-update in
-  `InMemoryTicketRepository.assignTechnician`: the method holds one lock, calls
-  the domain transition, and returns `false` for the loser. The service maps that
-  to `409 INVALID_TRANSITION`, so exactly one technician is saved.
-- `Clock` and both application services are declared as `@Bean`s in
-  `RepairDeskConfiguration`; `@ConfigurationProperties` values reach the service
-  through the `RepairSla` bean.
-- `TicketMapper` is the outer `@Component` that converts a ticket to the shared
-  DTO for create, read, and status change.
+- Правила переходов и расчёт дедлайна реализованы только в `Ticket`.
+- `POST /tickets` использует внедрённый `Clock`, поэтому unit-тесты могут
+  фиксировать время.
+- Назначение техника — атомарная проверка и обновление в
+  `InMemoryTicketRepository.assignTechnician`: метод держит одну блокировку,
+  вызывает доменный переход и возвращает `false` проигравшему. Сервис
+  преобразует это в `409 INVALID_TRANSITION`, поэтому сохраняется ровно один
+  техник.
+- `Clock` и оба сервиса приложения объявлены как `@Bean` в
+  `RepairDeskConfiguration`; значения `@ConfigurationProperties` попадают в
+  сервис через бин `RepairSla`.
+- `TicketMapper` — внешний `@Component`, который преобразует заявку в общий DTO
+  для создания, чтения и смены статуса.
 
-## Tests
+## Тесты
 
-`mvn verify` runs:
+`mvn verify` запускает:
 
-- `TicketServiceTest` - fixed `Clock`, both deadlines, overdue exactly at/after
-  the deadline, full lifecycle, forbidden transition, combined filters, sorting
-- `ReportServiceTest` - report with zero counts
-- `TicketControllerTest` - 201 with `Location`, successful status change, 400,
-  404, 409 with problem `code`
-- `RepairDeskIntegrationTest` - real HTTP request through controller, service,
-  and storage, reception to issuance
-- `SlaOverrideTest` - `repair.sla.urgent=4h` changes new urgent deadlines
-- `InvalidSlaStartupTest` - invalid duration combination stops startup
-- `TicketAssignmentConcurrencyTest` - synchronized concurrent assignments, one
-  success with a bounded timeout, saved technician matches the winner
-- `CsvWorkloadReportExporterTest` - CSV format and failed-update boundary
+- `TicketServiceTest` — фиксированный `Clock`, оба дедлайна, просрочка ровно в
+  момент дедлайна и после него, полный жизненный цикл, запрещённый переход,
+  совместные фильтры, сортировка
+- `ReportServiceTest` — отчёт с нулевыми значениями
+- `TicketControllerTest` — `201` с `Location`, успешная смена статуса, `400`,
+  `404`, `409` с проверкой поля `code`
+- `RepairDeskIntegrationTest` — реальный HTTP-запрос через контроллер, сервис и
+  хранилище, от приёма до выдачи
+- `SlaOverrideTest` — `repair.sla.urgent=4h` меняет дедлайн новых срочных заявок
+- `InvalidSlaStartupTest` — недопустимая комбинация длительностей останавливает
+  запуск
+- `TicketAssignmentConcurrencyTest` — синхронизированные конкурентные назначения,
+  ровно один успех с ограниченным ожиданием, сохранённый техник совпадает с
+  победителем
+- `CsvWorkloadReportExporterTest` — формат CSV и граница неудачного обновления
 
-The whole suite runs without Docker or external services.
+Весь набор тестов запускается без Docker и внешних сервисов.
