@@ -14,7 +14,8 @@
 | Город, дата | Новосибирск, 2026 |
 
 > Черновик отчёта. Полные команды запуска, демонстрационная цепочка запросов и
-> описание модуля также находятся в `final/README.md`.
+> описание модуля также находятся в `final/README.md`, полные исходники — в
+> [`listing.md`](listing.md).
 
 ---
 
@@ -50,6 +51,7 @@ final/
   src/main/resources/application.yml
   src/test/java/...  unit, web, integration, concurrency, module tests
   docs/report.md     этот черновик
+  docs/listing.md    полные листинги
 ```
 
 Зависимости направлены внутрь: домен не знает о Spring, прикладные сервисы
